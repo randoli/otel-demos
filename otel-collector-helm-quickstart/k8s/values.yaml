@@ -1,0 +1,75 @@
+# Helm values for open-telemetry/opentelemetry-collector chart 0.183.2
+# Install:
+#   helm upgrade --install otel-collector open-telemetry/opentelemetry-collector \
+#     --version 0.183.2 --namespace observability --create-namespace -f k8s/values.yaml
+
+# One Collector Deployment that other workloads send OTLP to (gateway pattern).
+mode: deployment
+replicaCount: 1
+
+# Short, predictable names: Service, Deployment and ConfigMap are all "otel-collector".
+fullnameOverride: otel-collector
+
+# The chart has no default image. The k8s distribution contains the receivers,
+# processors and exporters most Kubernetes pipelines need.
+image:
+  repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+  tag: "0.165.0"
+command:
+  name: otelcol-k8s
+
+# A memory limit is what makes memory_limiter and GOMEMLIMIT meaningful.
+# With limits.memory 512Mi the chart sets GOMEMLIMIT to 409MiB.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# Only expose OTLP. Removing a receiver from config does not remove its port.
+ports:
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+config:
+  receivers:
+    # Remove chart defaults we do not use. null deletes a default key.
+    jaeger: null
+    zipkin: null
+    prometheus: null
+    # otlp is kept from the chart defaults: gRPC on ${env:MY_POD_IP}:4317,
+    # HTTP on ${env:MY_POD_IP}:4318.
+
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+
+  exporters:
+    debug:
+      verbosity: detailed
+
+  service:
+    # Lists are replaced, not merged, so each pipeline is written out in full.
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters: [debug]
+      metrics:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters: [debug]
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters: [debug]

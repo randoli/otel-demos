@@ -1,0 +1,26 @@
+{
+  "name": "otel-brew-kubernetes-demo",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Express + Pino API instrumented two ways on Kubernetes: OpenTelemetry Node.js SDK vs OpenTelemetry Operator injection",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "start:sdk": "node --require ./tracing.js server.js",
+    "test": "node --test test.js"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "0.82.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "0.300.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.300.0",
+    "@opentelemetry/resources": "3.0.0",
+    "@opentelemetry/sdk-metrics": "3.0.0",
+    "@opentelemetry/sdk-node": "0.300.0",
+    "express": "4.22.3",
+    "pino": "10.4.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

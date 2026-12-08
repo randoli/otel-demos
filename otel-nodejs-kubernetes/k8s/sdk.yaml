@@ -1,0 +1,56 @@
+# SDK path: the image preloads tracing.js. Everything the Operator would add for you
+# (Kubernetes resource attributes, exporter settings) is set here explicitly.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-brew-sdk
+  namespace: otel-node-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: otel-brew-sdk }
+  template:
+    metadata:
+      labels: { app: otel-brew-sdk }
+    spec:
+      containers:
+        - name: api
+          image: otel-brew-node:1.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["node"]
+          args: ["--require", "/app/tracing.js", "/app/server.js"]
+          env:
+            # Downward API values, referenced below as $(VAR).
+            - name: K8S_POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: K8S_NAMESPACE_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: K8S_NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+            - name: OTEL_SERVICE_NAME
+              value: otel-brew-sdk
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.version=1.1.0,deployment.environment.name=kind-demo,k8s.namespace.name=$(K8S_NAMESPACE_NAME),k8s.pod.name=$(K8S_POD_NAME),k8s.node.name=$(K8S_NODE_NAME),k8s.container.name=api,k8s.deployment.name=otel-brew-sdk"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.otel-node-demo.svc.cluster.local:4318
+            # Pino writes to stdout; do not also send log records over OTLP.
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 100Mi }
+            limits: { memory: 350Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-brew-sdk
+  namespace: otel-node-demo
+spec:
+  selector: { app: otel-brew-sdk }
+  ports:
+    - { name: http, port: 8080, targetPort: http }

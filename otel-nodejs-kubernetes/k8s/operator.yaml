@@ -1,0 +1,48 @@
+# Operator path: the same image as the SDK path, started WITHOUT --require tracing.js.
+# The annotation on the Pod template asks the Operator's webhook to inject the Node.js agent.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-brew-operator
+  namespace: otel-node-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: otel-brew-operator }
+  template:
+    metadata:
+      labels: { app: otel-brew-operator }
+      annotations:
+        # Must be on the Pod template, not on the Deployment metadata.
+        # The value is the name of the Instrumentation resource in this namespace.
+        instrumentation.opentelemetry.io/inject-nodejs: "nodejs"
+    spec:
+      containers:
+        - name: api
+          image: otel-brew-node:1.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["node"]
+          args: ["/app/server.js"]
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: otel-brew-operator
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: deployment.environment.name=kind-demo
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 100Mi }
+            limits: { memory: 350Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-brew-operator
+  namespace: otel-node-demo
+spec:
+  selector: { app: otel-brew-operator }
+  ports:
+    - { name: http, port: 8080, targetPort: http }

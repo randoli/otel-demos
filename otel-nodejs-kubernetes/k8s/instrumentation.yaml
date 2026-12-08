@@ -1,0 +1,36 @@
+# Operator path: tells the OpenTelemetry Operator what to inject into annotated Node.js Pods.
+# Apply BEFORE the Pods that use it are created. Pods created earlier are not mutated.
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: nodejs
+  namespace: otel-node-demo
+spec:
+  exporter:
+    endpoint: http://otel-collector.otel-node-demo.svc.cluster.local:4318
+  propagators: [tracecontext, baggage]
+  sampler:
+    type: parentbased_traceidratio
+    argument: "1"
+  nodejs:
+    # Default image for Operator v0.162.0 (Helm chart 0.129.1). It bundles
+    # @opentelemetry/auto-instrumentations-node 0.82.0, the same version the SDK path pins.
+    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.82.0-1
+    env:
+      - name: OTEL_EXPORTER_OTLP_PROTOCOL
+        value: http/protobuf
+      - name: OTEL_TRACES_EXPORTER
+        value: otlp
+      - name: OTEL_METRICS_EXPORTER
+        value: otlp
+      # Same 10 s interval as tracing.js. The SDK default is 60 s.
+      - name: OTEL_METRIC_EXPORT_INTERVAL
+        value: "10000"
+      # Pino writes to stdout. Without this, every log line is also sent over OTLP,
+      # and the Collector here has no logs pipeline, so it answers 404 and the records are dropped silently.
+      - name: OTEL_LOGS_EXPORTER
+        value: none
+      # Skip the cloud detectors (AWS, GCP, Azure, Alibaba). On kind, the GCP detector
+      # prints a MetadataLookupWarning on every Pod start.
+      - name: OTEL_NODE_RESOURCE_DETECTORS
+        value: env,host,os,process,serviceinstance,container

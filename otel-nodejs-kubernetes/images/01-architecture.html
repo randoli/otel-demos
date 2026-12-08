@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; height: 860px; background: #ffffff; font-family: "Inter", "Helvetica Neue", Arial, sans-serif; color: #1e293b; position: relative; }
+  .title { position: absolute; left: 60px; top: 44px; font-size: 30px; font-weight: 700; letter-spacing: -0.3px; }
+  .subtitle { position: absolute; left: 60px; top: 88px; font-size: 18px; color: #64748b; }
+  .ns { position: absolute; left: 40px; top: 140px; width: 1520px; height: 680px; border: 2px dashed #cbd5e1; border-radius: 18px; }
+  .ns-label { position: absolute; left: 64px; top: 126px; background: #fff; padding: 0 10px; font: 600 16px/1 ui-monospace, "SFMono-Regular", Menlo, monospace; color: #64748b; }
+  .box { position: absolute; border-radius: 14px; padding: 20px 24px; background: #fff; border: 2px solid #cbd5e1; }
+  .box h3 { font-size: 21px; font-weight: 700; margin-bottom: 8px; }
+  .box p { font-size: 16px; color: #475569; line-height: 1.45; }
+  .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 15px; }
+  .sdk { border-color: #2563eb; background: #eff6ff; }
+  .op  { border-color: #0d9488; background: #f0fdfa; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; margin-bottom: 12px; }
+  .tag.sdk { background: #2563eb; color: #fff; border: 0; }
+  .tag.op { background: #0d9488; color: #fff; border: 0; }
+  .col { border-color: #334155; background: #f8fafc; }
+  .sink { border-color: #94a3b8; }
+  .opctl { border-style: dashed; border-color: #0d9488; background: #fff; }
+  svg { position: absolute; left: 0; top: 0; }
+  .lbl { font: 600 15px/1 "Inter", Arial, sans-serif; fill: #334155; }
+</style></head><body>
+<div class="title">Two ways to instrument the same Node.js image</div>
+<div class="subtitle">Both send OTLP to one Collector. Pino writes JSON with trace_id to stdout in both.</div>
+<div class="ns"></div><div class="ns-label">namespace: otel-node-demo</div>
+
+<div class="box sdk" style="left:90px; top:190px; width:470px; height:190px;">
+  <span class="tag sdk">SDK path</span>
+  <h3>Deployment otel-brew-sdk</h3>
+  <p class="mono">node --require /app/tracing.js server.js</p>
+  <p style="margin-top:8px">SDK config lives in the image. k8s.* attributes via the Downward API.</p>
+</div>
+
+<div class="box op" style="left:90px; top:420px; width:470px; height:190px;">
+  <span class="tag op">Operator path</span>
+  <h3>Deployment otel-brew-operator</h3>
+  <p class="mono">node server.js</p>
+  <p style="margin-top:8px">Annotation inject-nodejs. The webhook adds an init container and NODE_OPTIONS.</p>
+</div>
+
+<div class="box opctl" style="left:90px; top:650px; width:470px; height:130px;">
+  <h3 style="color:#0f766e">OpenTelemetry Operator</h3>
+  <p>Mutating webhook + Instrumentation <span class="mono">nodejs</span> (namespace otel-operator)</p>
+</div>
+
+<div class="box col" style="left:720px; top:300px; width:370px; height:200px;">
+  <h3>OpenTelemetry Collector</h3>
+  <p class="mono">0.162.0</p>
+  <p style="margin-top:8px">otlp receiver :4318<br>batch processor<br>traces and metrics pipelines</p>
+</div>
+
+<div class="box sink" style="left:1220px; top:190px; width:300px; height:150px;">
+  <h3>Jaeger</h3>
+  <p class="mono">2.23.0</p>
+  <p style="margin-top:6px">Traces, UI on :16686</p>
+</div>
+<div class="box sink" style="left:1220px; top:390px; width:300px; height:150px;">
+  <h3>debug exporter</h3>
+  <p>Metrics printed in the Collector log</p>
+</div>
+<div class="box sink" style="left:720px; top:610px; width:370px; height:150px;">
+  <h3>Container stdout</h3>
+  <p>Pino JSON with <span class="mono">trace_id</span>, <span class="mono">span_id</span>. Read with kubectl logs or any log agent.</p>
+</div>
+
+<svg width="1600" height="860">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0d9488"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker>
+  </defs>
+  <!-- apps to collector -->
+  <path d="M560,265 C660,265 640,370 716,370" stroke="#334155" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <path d="M560,515 C640,515 640,430 716,430" stroke="#334155" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <text x="655" y="290" class="lbl">OTLP/HTTP</text>
+  <!-- collector to sinks -->
+  <path d="M1090,360 C1150,360 1150,265 1216,265" stroke="#334155" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <text x="1150" y="250" class="lbl">traces</text>
+  <path d="M1090,450 C1150,450 1150,465 1216,465" stroke="#334155" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <text x="1140" y="500" class="lbl">metrics</text>
+  <!-- operator injects -->
+  <path d="M325,650 L325,614" stroke="#0d9488" stroke-width="2.5" stroke-dasharray="7 6" fill="none" marker-end="url(#t)"/>
+  <text x="338" y="638" class="lbl" style="fill:#0f766e">injects at Pod creation</text>
+  <!-- stdout lane -->
+  <path d="M560,355 L640,355 L640,690 L716,690" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="7 6" fill="none" marker-end="url(#g)"/>
+  <path d="M560,580 L640,580" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+  <text x="652" y="790" class="lbl" style="fill:#64748b">logs (stdout)</text>
+</svg>
+</body></html>

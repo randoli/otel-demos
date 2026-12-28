@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: math-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: math-agent
+  template:
+    metadata:
+      labels:
+        app: math-agent
+    spec:
+      containers:
+        - name: api
+          image: math-agent:0.2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: claude-api
+                  key: ANTHROPIC_API_KEY
+            - name: MODEL_NAME
+              value: claude-sonnet-5-5
+            - name: MAX_ITERATIONS
+              value: "8"
+            - name: PRICING_FILE
+              value: /config/pricing.yaml
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector:4317
+            - name: OTEL_SERVICE_NAME
+              value: math-agent
+          volumeMounts:
+            - name: pricing
+              mountPath: /config
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - name: pricing
+          configMap:
+            name: math-agent-pricing
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: math-agent
+spec:
+  selector:
+    app: math-agent
+  ports:
+    - {name: http, port: 8000, targetPort: 8000}

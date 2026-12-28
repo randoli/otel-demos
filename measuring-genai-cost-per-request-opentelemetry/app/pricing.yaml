@@ -1,0 +1,11 @@
+# Prices in USD per million tokens.
+# Read from the provider's pricing page on 2026-12-10. Re-check on the day of publishing.
+# input_per_mtok applies only to tokens that were not read from or written to the cache.
+# cache_write_per_mtok is the 5-minute write price, the default cache time.
+version: "2026-12-22-1"
+models:
+  claude-sonnet-5-5:
+    input_per_mtok: 2.00
+    output_per_mtok: 10.00
+    cache_read_per_mtok: 0.10
+    cache_write_per_mtok: 2.50

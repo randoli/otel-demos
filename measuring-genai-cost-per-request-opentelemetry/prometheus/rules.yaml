@@ -1,0 +1,20 @@
+groups:
+  - name: math-agent-recording
+    rules:
+      - record: model:llm_cost_usd:rate5m
+        expr: sum by (gen_ai_request_model) (rate(app_llm_cost_usd_total[5m]))
+      - record: all:run_llm_calls:p95_15m
+        expr: histogram_quantile(0.95, sum by (le) (rate(app_run_llm_calls_bucket[15m])))
+
+  - name: math-agent-alerts
+    rules:
+      - alert: IterationLimitShareHigh
+        expr: |
+          sum(rate(app_run_llm_calls_count{app_run_stop_reason="iteration_limit"}[15m]))
+            / sum(rate(app_run_llm_calls_count[15m])) > 0.05
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: notify
+        annotations:
+          summary: "More than 5% of agent runs hit the iteration limit for 15 minutes"

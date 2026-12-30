@@ -1,0 +1,141 @@
+# Go checkout demo. The services send OTLP over HTTP to the OpenTelemetry
+# Collector already running in your cluster; no Collector is deployed here.
+#
+# Before applying:
+#   1. Build and push the two images (see README.md) and set the image fields.
+#   2. Set OTEL_EXPORTER_OTLP_ENDPOINT to your Collector's OTLP/HTTP endpoint.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: go-checkout-demo
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-env
+  namespace: go-checkout-demo
+data:
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability:4318" # change to your Collector's OTLP/HTTP endpoint
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+  # "true" sends logs over OTLP (nothing printed). "false" prints JSON logs with
+  # trace_id and span_id to stdout for a log collector to pick up.
+  ENABLE_OTEL_LOGS: "false"
+  OTEL_RESOURCE_ATTRIBUTES: "deployment.environment.name=demo"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+  namespace: go-checkout-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory
+  template:
+    metadata:
+      labels:
+        app: inventory
+      annotations:
+        resource.opentelemetry.io/service.name: inventory
+    spec:
+      containers:
+        - name: inventory
+          image: REGISTRY/go-checkout-demo-inventory:v0.1.0 # TODO: your registry
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: otel-env
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: inventory
+            - name: PORT
+              value: "8081"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory
+  namespace: go-checkout-demo
+spec:
+  selector:
+    app: inventory
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: go-checkout-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+      annotations:
+        resource.opentelemetry.io/service.name: checkout
+    spec:
+      containers:
+        - name: checkout
+          image: REGISTRY/go-checkout-demo-checkout:v0.1.0 # TODO: your registry
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: otel-env
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: checkout
+            - name: PORT
+              value: "8080"
+            - name: INVENTORY_URL
+              value: http://inventory:8081
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout
+  namespace: go-checkout-demo
+spec:
+  selector:
+    app: checkout
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# Sends a steady stream of orders, including the slow SKU, so there is
+# always fresh data to look at in your observability backend.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: go-checkout-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      containers:
+        - name: loadgen
+          image: curlimages/curl:8.24.0
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              while true; do
+                for sku in abc-1 abc-2 abc-3 slow-123; do
+                  curl -s -o /dev/null -X POST "http://checkout:8080/checkout?sku=$sku"
+                  sleep 1
+                done
+              done
